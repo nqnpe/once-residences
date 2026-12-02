@@ -20,6 +20,16 @@
 .modal-close{margin-top:15px;border:0;background:none;color:#9a8880;text-decoration:underline;cursor:pointer;font:12px Arial,sans-serif}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 @media(max-width:650px){.cards,.gift-grid{grid-template-columns:1fr}.section{padding:65px 18px}.item{padding:20px}.hero{min-height:86vh}.event-photo{height:190px}}
+
+.rsvp-form{max-width:520px;margin:28px auto 0;padding:26px;background:#fffdfa;color:var(--ink);border:1px solid var(--line);border-radius:20px;text-align:left}
+.rsvp-form[hidden]{display:none}
+.rsvp-form label{display:block;margin:0 0 7px;font:600 11px Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rsvp-form input,.rsvp-form textarea{width:100%;padding:13px 14px;margin:0 0 18px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:14px Arial,sans-serif}
+.rsvp-form textarea{min-height:95px;resize:vertical}
+.rsvp-form button{display:block;width:100%;border:0;border-radius:99px;padding:15px 22px;background:#b86f75;color:white;cursor:pointer;font:600 11px Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.rsvp-form button:disabled{opacity:.65;cursor:wait}
+.form-status{margin:14px 0 0!important;text-align:center;min-height:22px;color:var(--muted)!important;font-size:13px!important}
+
 </style>
 </head>
 <body>
@@ -83,6 +93,12 @@
   <p>December 5–7, 2026. ONCE Residences. A little getaway, a lot of good food, and your very own (medyo pogi) butler.</p>
   <div class="actions"><button class="yes" onclick="reply('yes')">I'm booking my stay! ♡</button><button class="maybe" onclick="startNoFlow()">No... 😶</button></div>
   <p class="response" id="response" aria-live="polite"></p>
+
+  <form id="rsvpForm" action="https://formspree.io/f/mvkaevde" method="POST" hidden>
+    <input type="hidden" name="RSVP response" id="rsvpChoice" value="">
+    <input type="hidden" name="_subject" value="New ONCE Residences RSVP">
+  </form>
+
   <div class="modal-backdrop" id="noModal" role="dialog" aria-modal="true" aria-labelledby="noTitle" hidden>
     <div class="modal-card">
       <div class="modal-emoji" id="noEmoji">🥺</div>
@@ -106,10 +122,40 @@ const noPrompts = [
  {emoji:"🍄", title:"But… the creamy mushroom pork!", message:"Yuri is already practicing his chef skills. Plus, you get to choose the snacks, meals, games, and motorcycle destination. One more thought?"},
  {emoji:"🥹", title:"LAST little sales pitch!", message:"A cozy stay, door-to-door service, your Christmas present, and optional hugs. The butler is even wearing his best smile. How about it?"}
 ];
+async function sendRsvp(choice){
+ const form=document.getElementById('rsvpForm');
+ const message=document.getElementById('response');
+ const endpoint=form.getAttribute('action');
+ const responseValue=choice==='yes'?'Accepted':choice;
+ document.getElementById('rsvpChoice').value=responseValue;
+ if(endpoint.includes('YOUR_FORM_ID')){
+  message.textContent += ' (Formspree is not connected yet—add your Formspree form ID to enable email delivery.)';
+  return;
+ }
+ const formData=new FormData(form);
+ formData.set('_subject','RSVP update: '+responseValue);
+ message.textContent += ' Sending '+responseValue.toLowerCase()+'…';
+ try{
+  const result=await fetch(endpoint,{
+   method:'POST',
+   body:formData,
+   headers:{'Accept':'application/json'}
+  });
+  if(result.ok){
+   message.textContent += ' Email sent! ♡';
+  }else{
+   const data=await result.json().catch(()=>({}));
+   message.textContent += ' Email could not be sent. ' + (data.errors?.map(error=>error.message).join(', ') || 'Please try again later.');
+  }
+ }catch(error){
+  message.textContent += ' Unable to send right now. Please check the connection.';
+ }
+}
 function reply(choice){
  const el=document.getElementById('response');
  if(choice==='yes'){
-  el.textContent="YAY! Your butler is already preparing for your arrival. ♡ Please message Yuri to confirm the pick-up details.";
+  el.textContent='YAY! Your butler is already preparing for your arrival. ♡';
+  sendRsvp('yes');
  }
 }
 function startNoFlow(){
@@ -124,11 +170,14 @@ function showNoPrompt(){
  document.getElementById('noModal').hidden=false;
 }
 function nextNoPrompt(){
+ const declineNumber=noStep+1;
+ const ordinal=declineNumber===1?'1st':declineNumber===2?'2nd':'3rd';
+ sendRsvp('Declined - '+ordinal+' response');
  noStep++;
  if(noStep<noPrompts.length){showNoPrompt();}
  else{
   document.getElementById('noModal').hidden=true;
-  document.getElementById('response').textContent="Okay, Bebu. No pressure at all. Your Christmas present is still yours either way. The invitation will be here if you change your mind. ♡";
+  document.getElementById('response').textContent="Okay, Bebu. No pressure at all. Your Christmas present is still yours either way. ♡ ";
  }
 }
 function acceptFromModal(){
@@ -139,6 +188,9 @@ function acceptFromModal(){
 function closeNoFlow(){
  document.getElementById('noModal').hidden=true;
 }
+
+
+
 </script>
 </body>
 </html>
